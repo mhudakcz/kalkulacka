@@ -1,0 +1,46 @@
+name: Kurzy a Pages
+
+on:
+  workflow_dispatch:
+  push:
+  schedule:
+    # 10:10 and 15:10 Europe/Prague. GitHub cron is UTC.
+    # CET (winter, UTC+1) is 09:10 and 14:10. CEST (summer, UTC+2) is 08:10 and 13:10.
+    - cron: "10 8 * * *"
+    - cron: "10 9 * * *"
+    - cron: "10 13 * * *"
+    - cron: "10 14 * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Kurzovní lístek
+        run: node scripts/fetch-rates.mjs
+      - name: Sestavit
+        run: npm run build
+      - name: Soubor /api/rates
+        run: cp public/api/rates.json dist/api/rates
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
